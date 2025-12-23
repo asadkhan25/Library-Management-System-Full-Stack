@@ -3,9 +3,40 @@ import express from "express";
 import * as Books from "./books.js";
 import * as Members from "./members.js";
 import * as Borrow from "./borrow.js";
+import { validateAdmin } from "./auth.js";
 
 const app = express();
+
+
+// CORS middleware
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200);
+  }
+  next();
+});
+
 app.use(express.json());
+
+// ---------------------------
+// AUTHENTICATION
+// ---------------------------
+app.post("/api/login", (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password) {
+    return res.status(400).json({ message: "Username and password required" });
+  }
+
+  const admin = validateAdmin(username, password);
+  if (admin) {
+    return res.json({ success: true, username: admin.username });
+  }
+
+  res.status(401).json({ success: false, message: "Invalid credentials" });
+});
 
 // ---------------------------
 // BOOKS CRUD
