@@ -1,8 +1,7 @@
 import { useState } from 'react';
+import { API_URL } from '../config';
 
-const API_URL = 'http://localhost:3000/api';
-
-function BooksSection({ books, setBooks, fetchBooks, loading }) {
+function BooksSection({ books, setBooks, fetchBooks, loading, isDemo }) {
     const [formData, setFormData] = useState({
         title: '',
         author: '',
@@ -24,6 +23,11 @@ function BooksSection({ books, setBooks, fetchBooks, loading }) {
         setTimeout(() => setMessage({ text: '', type: '' }), 3000);
     };
 
+    const saveDemoBooks = (updatedBooks) => {
+        setBooks(updatedBooks);
+        sessionStorage.setItem('demo_books', JSON.stringify(updatedBooks));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -33,6 +37,24 @@ function BooksSection({ books, setBooks, fetchBooks, loading }) {
                 year: parseInt(formData.year),
                 copies: parseInt(formData.copies)
             };
+
+            if (isDemo) {
+                if (editingId) {
+                    const updated = books.map((b) =>
+                        b.id === editingId ? { ...b, ...bookData } : b
+                    );
+                    saveDemoBooks(updated);
+                    showMessage('Book updated successfully!', 'success');
+                    setEditingId(null);
+                } else {
+                    const nextId = books.length > 0 ? Math.max(...books.map((b) => b.id)) + 1 : 1;
+                    const updated = [...books, { id: nextId, ...bookData }];
+                    saveDemoBooks(updated);
+                    showMessage('Book added successfully!', 'success');
+                }
+                setFormData({ title: '', author: '', year: '', copies: '' });
+                return;
+            }
 
             if (editingId) {
                 // Update book
@@ -82,6 +104,12 @@ function BooksSection({ books, setBooks, fetchBooks, loading }) {
 
     const handleDelete = async (id) => {
         if (!confirm('Are you sure you want to delete this book?')) return;
+
+        if (isDemo) {
+            saveDemoBooks(books.filter((b) => b.id !== id));
+            showMessage('Book deleted successfully!', 'success');
+            return;
+        }
 
         try {
             const response = await fetch(`${API_URL}/books/${id}`, {

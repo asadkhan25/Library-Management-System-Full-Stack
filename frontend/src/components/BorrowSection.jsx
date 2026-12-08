@@ -1,8 +1,7 @@
 import { useState } from 'react';
+import { API_URL } from '../config';
 
-const API_URL = 'http://localhost:3000/api';
-
-function BorrowSection({ books, members, fetchBooks, fetchMembers }) {
+function BorrowSection({ books, setBooks, members, setMembers, fetchBooks, fetchMembers, isDemo }) {
     const [borrowData, setBorrowData] = useState({
         memberId: '',
         bookId: ''
@@ -18,17 +17,53 @@ function BorrowSection({ books, members, fetchBooks, fetchMembers }) {
         setTimeout(() => setMessage({ text: '', type: '' }), 3000);
     };
 
+    const saveDemoState = (updatedBooks, updatedMembers) => {
+        setBooks(updatedBooks);
+        setMembers(updatedMembers);
+        sessionStorage.setItem('demo_books', JSON.stringify(updatedBooks));
+        sessionStorage.setItem('demo_members', JSON.stringify(updatedMembers));
+    };
+
     const handleBorrow = async (e) => {
         e.preventDefault();
+
+        const memberId = parseInt(borrowData.memberId);
+        const bookId = parseInt(borrowData.bookId);
+
+        if (isDemo) {
+            const member = members.find((m) => m.id === memberId);
+            const book = books.find((b) => b.id === bookId);
+            if (!member || !book || book.copies <= 0) {
+                showMessage('Cannot borrow book (check availability)', 'error');
+                return;
+            }
+            const alreadyBorrowed = member.borrowedBooks.some(
+                (b) => b.bookId === bookId && !b.returnDate
+            );
+            if (alreadyBorrowed) {
+                showMessage('Member already borrowed this book', 'error');
+                return;
+            }
+            const issueDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
+            const updatedBooks = books.map((b) =>
+                b.id === bookId ? { ...b, copies: b.copies - 1 } : b
+            );
+            const updatedMembers = members.map((m) =>
+                m.id === memberId
+                    ? { ...m, borrowedBooks: [...m.borrowedBooks, { bookId, issueDate, returnDate: null }] }
+                    : m
+            );
+            saveDemoState(updatedBooks, updatedMembers);
+            showMessage('Book borrowed successfully!', 'success');
+            setBorrowData({ memberId: '', bookId: '' });
+            return;
+        }
 
         try {
             const response = await fetch(`${API_URL}/borrow`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    memberId: parseInt(borrowData.memberId),
-                    bookId: parseInt(borrowData.bookId)
-                })
+                body: JSON.stringify({ memberId, bookId })
             });
 
             const data = await response.json();
@@ -49,14 +84,41 @@ function BorrowSection({ books, members, fetchBooks, fetchMembers }) {
     const handleReturn = async (e) => {
         e.preventDefault();
 
+        const memberId = parseInt(returnData.memberId);
+        const bookId = parseInt(returnData.bookId);
+
+        if (isDemo) {
+            const member = members.find((m) => m.id === memberId);
+            const book = books.find((b) => b.id === bookId);
+            if (!member || !book) {
+                showMessage('Cannot return book', 'error');
+                return;
+            }
+            const returnDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
+            const updatedBooks = books.map((b) =>
+                b.id === bookId ? { ...b, copies: b.copies + 1 } : b
+            );
+            const updatedMembers = members.map((m) =>
+                m.id === memberId
+                    ? {
+                        ...m,
+                        borrowedBooks: m.borrowedBooks.map((b) =>
+                            b.bookId === bookId && !b.returnDate ? { ...b, returnDate } : b
+                        )
+                    }
+                    : m
+            );
+            saveDemoState(updatedBooks, updatedMembers);
+            showMessage('Book returned successfully!', 'success');
+            setReturnData({ memberId: '', bookId: '' });
+            return;
+        }
+
         try {
             const response = await fetch(`${API_URL}/return`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    memberId: parseInt(returnData.memberId),
-                    bookId: parseInt(returnData.bookId)
-                })
+                body: JSON.stringify({ memberId, bookId })
             });
 
             const data = await response.json();

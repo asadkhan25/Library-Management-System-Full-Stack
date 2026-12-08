@@ -1,8 +1,7 @@
 import { useState } from 'react';
+import { API_URL } from '../config';
 
-const API_URL = 'http://localhost:3000/api';
-
-function MembersSection({ members, setMembers, fetchMembers, loading }) {
+function MembersSection({ members, setMembers, fetchMembers, loading, isDemo }) {
     const [formData, setFormData] = useState({
         name: '',
         email: ''
@@ -22,10 +21,41 @@ function MembersSection({ members, setMembers, fetchMembers, loading }) {
         setTimeout(() => setMessage({ text: '', type: '' }), 3000);
     };
 
+    const saveDemoMembers = (updatedMembers) => {
+        setMembers(updatedMembers);
+        sessionStorage.setItem('demo_members', JSON.stringify(updatedMembers));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         try {
+            if (isDemo) {
+                const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email);
+                if (!formData.name.trim() || !isValidEmail) {
+                    showMessage('Please enter a valid name and email', 'error');
+                    return;
+                }
+                if (editingId) {
+                    const updated = members.map((m) =>
+                        m.id === editingId ? { ...m, name: formData.name, email: formData.email } : m
+                    );
+                    saveDemoMembers(updated);
+                    showMessage('Member updated successfully!', 'success');
+                    setEditingId(null);
+                } else {
+                    const nextId = members.length > 0 ? Math.max(...members.map((m) => m.id)) + 1 : 1;
+                    const updated = [
+                        ...members,
+                        { id: nextId, name: formData.name, email: formData.email, borrowedBooks: [] }
+                    ];
+                    saveDemoMembers(updated);
+                    showMessage('Member added successfully!', 'success');
+                }
+                setFormData({ name: '', email: '' });
+                return;
+            }
+
             if (editingId) {
                 // Update member
                 const response = await fetch(`${API_URL}/members/${editingId}`, {
@@ -72,6 +102,12 @@ function MembersSection({ members, setMembers, fetchMembers, loading }) {
 
     const handleDelete = async (id) => {
         if (!confirm('Are you sure you want to delete this member?')) return;
+
+        if (isDemo) {
+            saveDemoMembers(members.filter((m) => m.id !== id));
+            showMessage('Member deleted successfully!', 'success');
+            return;
+        }
 
         try {
             const response = await fetch(`${API_URL}/members/${id}`, {

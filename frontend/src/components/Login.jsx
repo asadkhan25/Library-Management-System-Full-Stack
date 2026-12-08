@@ -1,15 +1,16 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { API_URL } from '../config';
 import './Login.css';
-
-const API_URL = 'http://localhost:3000/api';
 
 function Login({ onLogin }) {
     const [formData, setFormData] = useState({
-        username: '',
+        email: '',
         password: ''
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [demoLoading, setDemoLoading] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -26,8 +27,10 @@ function Login({ onLogin }) {
             const data = await response.json();
 
             if (response.ok && data.success) {
-                localStorage.setItem('admin', data.username);
-                onLogin(data.username);
+                localStorage.setItem('admin', data.email);
+                localStorage.setItem('authToken', data.token);
+                localStorage.removeItem('isDemo');
+                onLogin(data.email, false);
             } else {
                 setError(data.message || 'Invalid credentials');
             }
@@ -35,6 +38,33 @@ function Login({ onLogin }) {
             setError('Connection error. Please try again.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDemoLogin = async () => {
+        setError('');
+        setDemoLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/demo-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                localStorage.setItem('admin', data.email || 'Demo Admin');
+                localStorage.setItem('authToken', data.token);
+                localStorage.setItem('isDemo', 'true');
+                onLogin(data.email || 'Demo Admin', true);
+            } else {
+                setError(data.message || 'Unable to launch demo right now.');
+            }
+        } catch (error) {
+            setError('Connection error. Please try again.');
+        } finally {
+            setDemoLoading(false);
         }
     };
 
@@ -55,13 +85,13 @@ function Login({ onLogin }) {
                     )}
 
                     <div className="form-group">
-                        <label>Username</label>
+                        <label>Email</label>
                         <input
-                            type="text"
+                            type="email"
                             className="form-input"
-                            placeholder="Enter username (Admin1 or Admin2)"
-                            value={formData.username}
-                            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                            placeholder="Enter Admin Email"
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             required
                             autoFocus
                         />
@@ -77,9 +107,12 @@ function Login({ onLogin }) {
                             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                             required
                         />
+                        <div className="forgot-password-link">
+                            <Link to="/forgot-password">Forgot Password?</Link>
+                        </div>
                     </div>
 
-                    <button type="submit" className="btn btn-primary login-btn" disabled={loading}>
+                    <button type="submit" className="btn btn-primary login-btn" disabled={loading || demoLoading}>
                         {loading ? (
                             <>
                                 <span className="loading"></span> Logging in...
@@ -90,12 +123,35 @@ function Login({ onLogin }) {
                     </button>
                 </form>
 
+                <div className="demo-divider">
+                    <span>OR</span>
+                </div>
+
+                <div className="demo-section">
+                    <button
+                        type="button"
+                        className="btn demo-btn"
+                        onClick={handleDemoLogin}
+                        disabled={loading || demoLoading}
+                    >
+                        {demoLoading ? (
+                            <>
+                                <span className="loading"></span> Launching Demo...
+                            </>
+                        ) : (
+                            '🚀 Try Live Demo'
+                        )}
+                    </button>
+                    <p className="demo-hint">
+                        Explore the full dashboard instantly — no credentials required
+                    </p>
+                </div>
+
                 <div className="login-footer">
-                    <p>Default Credentials:</p>
-                    <div className="credentials-hint">
-                        <span>👤 Admin1 / Admin2</span>
-                        <span>🔑 admin</span>
-                    </div>
+                    <p style={{ marginBottom: '10px' }}>Don't have an account?</p>
+                    <Link to="/signup" className="signup-link">
+                        ✨ Create New Account
+                    </Link>
                 </div>
             </div>
         </div>
